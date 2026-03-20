@@ -60,7 +60,6 @@ void app_main(void)
         ESP_LOGI(TAG_APP, "Ambient Light:%.2f, UV Index:%.2f",
         ltr390_values.ambient_light,
         ltr390_values.ultraviolet_index);
-        
         display_ltr390_data(ltr390_values.ambient_light, ltr390_values.ultraviolet_index);
         
 
