@@ -12,7 +12,6 @@
 #include "ltr390uv.h"
 #include "driver/gpio.h"
 
-
 #define I2C_SDA         21
 #define I2C_SCL         22
 
@@ -45,7 +44,6 @@ void app_main(void)
 
     while (1)
     {      
-        
         bme280_read_values(&bme_values);
 
         ESP_LOGI(TAG_APP, "Temp: %.1fC, Hum: %.1f%%, Pres: %.1fhPa",
@@ -61,9 +59,7 @@ void app_main(void)
         ltr390_values.ambient_light,
         ltr390_values.ultraviolet_index);
         display_ltr390_data(ltr390_values.ambient_light, ltr390_values.ultraviolet_index);
-        
-
-        
+                
     }
 
 }
