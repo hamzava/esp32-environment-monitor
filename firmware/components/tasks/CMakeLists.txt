@@ -1,0 +1,9 @@
+idf_component_register(
+    SRCS 
+    "task_bme280.c"
+    "task_ltr390.c"
+    "task_ssd1306.c"
+    
+    INCLUDE_DIRS "."
+    
+    REQUIRES freertos bme_280 esp_ltr390)
