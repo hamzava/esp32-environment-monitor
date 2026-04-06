@@ -14,7 +14,7 @@
 #include "app_queues.h"
 #include "task_bme280.h"
 #include "task_ltr390.h"
-
+#include "task_ssd1306.h"
 
 #define I2C_SDA         21
 #define I2C_SCL         22
@@ -39,23 +39,17 @@ void app_main(void)
     ltr390_cfg_and_init();
 
     app_queues_init();
-    
+
+    ssd1306_cfg_and_init();
+
+    test_display();
+
+
     xTaskCreatePinnedToCore(task_bme280, "bme280", 3072, NULL, 3, NULL, 1);
     xTaskCreatePinnedToCore(task_ltr390, "ltr390", 3072, NULL, 3, NULL, 1);
-
+    xTaskCreatePinnedToCore(task_ssd1306, "ssd1306", 3072, NULL, 2, NULL, 0);
     
     ESP_LOGI(TAG_APP, "BME280 and LTR390 task created — watching serial output");
-//
-//  bme280_values_t bme_values;
-
-    
-
-    // ltr390_values_t ltr390_values;
-
-
-    // ssd1306_cfg_and_init();
-
-    // test_display();
 
     // while (1)
     // {      
@@ -66,7 +60,7 @@ void app_main(void)
     //     // bme_values.humidity_pct,
     //     // bme_values.pressure_hpa);
 
-    //     // display_weather_data(bme_values.temperature_c, bme_values.humidity_pct, bme_values.pressure_hpa);
+    //          display_weather_data(bme_values.temperature_c, bme_values.humidity_pct, bme_values.pressure_hpa);
        
     //     ltr390_data(&ltr390_values);
 

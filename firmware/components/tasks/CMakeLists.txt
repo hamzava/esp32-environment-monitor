@@ -6,4 +6,4 @@ idf_component_register(
     
     INCLUDE_DIRS "include" "."
     
-    REQUIRES freertos bme_280 esp_ltr390 app_queues i2c_driver)
+    REQUIRES freertos bme_280 esp_ltr390 esp_ssd1306 app_queues i2c_driver)

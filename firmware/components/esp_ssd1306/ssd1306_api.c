@@ -91,6 +91,8 @@ void clear_display(void){
 
 void test_display(void) {
 
+    ssd1306_clear_display(ssd1306_dev_handle, false);
+    
     ESP_LOGI(TAG_SSD1306, "Starting Welcome Text...");
     
     ssd1306_clear_display(ssd1306_dev_handle, false);
@@ -110,15 +112,13 @@ void test_display(void) {
     ssd1306_display_text(ssd1306_dev_handle, 5, "     Monitor", false);
 
     vTaskDelay(pdMS_TO_TICKS(5));
-    
 
-    vTaskDelay(pdMS_TO_TICKS(10000));
-
-    ssd1306_clear_display(ssd1306_dev_handle, false);
 }
 
 void display_weather_data(float temp, float hum, float pres) {
  
+    ssd1306_clear_display(ssd1306_dev_handle, false);
+
     char line2[32];
 
     char line4[32];
@@ -140,13 +140,13 @@ void display_weather_data(float temp, float hum, float pres) {
 
     draw_rectangle();
     
-    vTaskDelay(pdMS_TO_TICKS(10000));
-
-    ssd1306_clear_display(ssd1306_dev_handle, false);
+    vTaskDelay(pdMS_TO_TICKS(500));
     
 }
 
 void display_ltr390_data(float ambient_light, float ultraviolet_index){
+
+    ssd1306_clear_display(ssd1306_dev_handle, false);
 
     char line3[32];
 
@@ -164,9 +164,8 @@ void display_ltr390_data(float ambient_light, float ultraviolet_index){
 
     draw_rectangle();
 
-    vTaskDelay(pdMS_TO_TICKS(10000)); 
+    vTaskDelay(pdMS_TO_TICKS(500)); 
 
-    ssd1306_clear_display(ssd1306_dev_handle, false);
 }
 
 void draw_rectangle(void){
