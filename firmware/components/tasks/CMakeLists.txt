@@ -4,6 +4,6 @@ idf_component_register(
     "task_ltr390.c"
     "task_ssd1306.c"
     
-    INCLUDE_DIRS "."
+    INCLUDE_DIRS "include" "."
     
-    REQUIRES freertos bme_280 esp_ltr390)
+    REQUIRES freertos bme_280 esp_ltr390 app_queues i2c_driver)

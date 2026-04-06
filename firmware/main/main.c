@@ -11,6 +11,8 @@
 #include "ltr390_wrapper.h"
 #include "ltr390uv.h"
 #include "driver/gpio.h"
+#include "app_queues.h"
+#include "task_bme280.h"
 
 #define I2C_SDA         21
 #define I2C_SCL         22
@@ -31,36 +33,51 @@ void app_main(void)
     bme280_i2c_config_and_init();
 
     bme280_settings(BME280_POWERMODE_NORMAL);
+
+    app_queues_init();
+
+    xTaskCreatePinnedToCore( 
+        task_bme280,
+       "bme280",
+        3072,
+        NULL,
+        3,
+        NULL,
+        1
+    );
     
-    bme280_values_t bme_values;
+    ESP_LOGI(TAG_APP, "BME280 task created — watching serial output");
+//
+//  bme280_values_t bme_values;
 
-    ltr390_cfg_and_init();
+    // ltr390_cfg_and_init();
 
-    ltr390_values_t ltr390_values;
-  
-    ssd1306_cfg_and_init();
+    // ltr390_values_t ltr390_values;
 
-    test_display();
 
-    while (1)
-    {      
-        bme280_read_values(&bme_values);
+    // ssd1306_cfg_and_init();
 
-        ESP_LOGI(TAG_APP, "Temp: %.1fC, Hum: %.1f%%, Pres: %.1fhPa",
-        bme_values.temperature_c,
-        bme_values.humidity_pct,
-        bme_values.pressure_hpa);
+    // test_display();
 
-        display_weather_data(bme_values.temperature_c, bme_values.humidity_pct, bme_values.pressure_hpa);
+    // while (1)
+    // {      
+    //     // bme280_read_values(&bme_values);
+
+    //     // ESP_LOGI(TAG_APP, "Temp: %.1fC, Hum: %.1f%%, Pres: %.1fhPa",
+    //     // bme_values.temperature_c,
+    //     // bme_values.humidity_pct,
+    //     // bme_values.pressure_hpa);
+
+    //     // display_weather_data(bme_values.temperature_c, bme_values.humidity_pct, bme_values.pressure_hpa);
        
-        ltr390_data(&ltr390_values);
+    //     ltr390_data(&ltr390_values);
 
-        ESP_LOGI(TAG_APP, "Ambient Light:%.2f, UV Index:%.2f",
-        ltr390_values.ambient_light,
-        ltr390_values.ultraviolet_index);
-        display_ltr390_data(ltr390_values.ambient_light, ltr390_values.ultraviolet_index);
+    //     ESP_LOGI(TAG_APP, "Ambient Light:%.2f, UV Index:%.2f",
+    //     ltr390_values.ambient_light,
+    //     ltr390_values.ultraviolet_index);
+    //     display_ltr390_data(ltr390_values.ambient_light, ltr390_values.ultraviolet_index);
                 
-    }
+    // }
 
 }
     
