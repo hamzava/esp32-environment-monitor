@@ -13,6 +13,8 @@
 #include "driver/gpio.h"
 #include "app_queues.h"
 #include "task_bme280.h"
+#include "task_ltr390.h"
+
 
 #define I2C_SDA         21
 #define I2C_SCL         22
@@ -34,23 +36,19 @@ void app_main(void)
 
     bme280_settings(BME280_POWERMODE_NORMAL);
 
-    app_queues_init();
+    ltr390_cfg_and_init();
 
-    xTaskCreatePinnedToCore( 
-        task_bme280,
-       "bme280",
-        3072,
-        NULL,
-        3,
-        NULL,
-        1
-    );
+    app_queues_init();
     
-    ESP_LOGI(TAG_APP, "BME280 task created — watching serial output");
+    xTaskCreatePinnedToCore(task_bme280, "bme280", 3072, NULL, 3, NULL, 1);
+    xTaskCreatePinnedToCore(task_ltr390, "ltr390", 3072, NULL, 3, NULL, 1);
+
+    
+    ESP_LOGI(TAG_APP, "BME280 and LTR390 task created — watching serial output");
 //
 //  bme280_values_t bme_values;
 
-    // ltr390_cfg_and_init();
+    
 
     // ltr390_values_t ltr390_values;
 

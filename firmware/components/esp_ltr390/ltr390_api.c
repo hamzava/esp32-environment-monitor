@@ -12,11 +12,19 @@
 #define I2C_SCL         22
 #define I2C_FREQ_HZ     100000
 #define LTR390_ADDR     0x53
+#include "freertos/semphr.h"
 
 static const char *TAG_LTR390 = "LTR390";
 
 ltr390uv_config_t ltr390_dev_cfg;
 static ltr390uv_handle_t ltr390_dev_handle;
+
+static uint8_t flag = 0;
+
+static float lux = 0.0f;
+
+static float uvi_temp = 0.0f;
+
 
 void ltr390_cfg_and_init(void){
 
@@ -25,11 +33,11 @@ void ltr390_cfg_and_init(void){
     .i2c_clock_speed           = I2C_FREQ_HZ,  
     .window_factor             = 1, 
     .operation_mode             =0,               
-    .als_sensor_resolution     = LTR390UV_SR_18BIT,         
-    .als_measurement_rate      = LTR390UV_MR_100MS,         
+    .als_sensor_resolution     = LTR390UV_SR_16BIT,         
+    .als_measurement_rate      = LTR390UV_MR_500MS,         
     .als_measurement_gain      = LTR390UV_MG_X3,            
-    .uvs_sensor_resolution     = LTR390UV_SR_18BIT,         
-    .uvs_measurement_rate      = LTR390UV_MR_100MS,         
+    .uvs_sensor_resolution     = LTR390UV_SR_16BIT,         
+    .uvs_measurement_rate      = LTR390UV_MR_500MS,         
     .uvs_measurement_gain      = LTR390UV_MG_X3,
     };
 
@@ -72,28 +80,62 @@ void ltr390_cfg_and_init(void){
 
 void ltr390_data(ltr390_values_t *out){
 
-    float lux = 0.0f;
-    
-    float uvi_temp = 0.0f;
- 
-    ltr390uv_set_mode(ltr390_dev_handle, 0);
-    
-    vTaskDelay(pdMS_TO_TICKS(150));
+    if(flag == 0){
+        
+        // --- SET ALS MODE ---
+        if(xSemaphoreTake(i2c_mutex, pdMS_TO_TICKS(100)) == pdTRUE)
+        {
+            ltr390uv_set_mode(ltr390_dev_handle, 0);
 
-    ltr390uv_get_ambient_light(ltr390_dev_handle, &lux);
-    
-    vTaskDelay(pdMS_TO_TICKS(150));
-    
-    ltr390uv_set_mode(ltr390_dev_handle, 1);
-    
-    vTaskDelay(pdMS_TO_TICKS(150));
+            ESP_LOGI(TAG_LTR390, "Mode Set to ALS");
 
-    ltr390uv_get_ultraviolet_index(ltr390_dev_handle, &uvi_temp);
-    
-    vTaskDelay(pdMS_TO_TICKS(150));
-    
+            xSemaphoreGive(i2c_mutex);
+        }
+
+        vTaskDelay(pdMS_TO_TICKS(2000));  // outside mutex
+
+        // --- READ ALS ---
+        if(xSemaphoreTake(i2c_mutex, pdMS_TO_TICKS(100)) == pdTRUE)
+        {
+            ESP_LOGI(TAG_LTR390, "Reading ALS");
+            
+            ltr390uv_get_ambient_light(ltr390_dev_handle, &lux);
+            xSemaphoreGive(i2c_mutex);
+        }
+
+        flag = 1;
+
+    }
+    else{
+
+        // --- SET UV MODE ---
+        if(xSemaphoreTake(i2c_mutex, pdMS_TO_TICKS(100)) == pdTRUE)
+        {
+         
+            ESP_LOGI(TAG_LTR390, "Mode Set to UV");
+
+            ltr390uv_set_mode(ltr390_dev_handle, 1);
+            xSemaphoreGive(i2c_mutex);
+        }
+
+        vTaskDelay(pdMS_TO_TICKS(2000));  // outside mutex
+
+        // --- READ UV ---
+        if(xSemaphoreTake(i2c_mutex, pdMS_TO_TICKS(100)) == pdTRUE)
+        {
+            ESP_LOGI(TAG_LTR390, "Reading UV");
+            ltr390uv_get_ultraviolet_index(ltr390_dev_handle, &uvi_temp);
+            xSemaphoreGive(i2c_mutex);
+        }
+
+        flag = 0;
+
+
+    }   
+        
+
+   
     out->ambient_light = lux;
     
     out->ultraviolet_index = uvi_temp;
-    
 }

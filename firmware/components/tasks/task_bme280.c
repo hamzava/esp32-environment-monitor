@@ -19,7 +19,7 @@ void task_bme280(void *pvParameters){
     {
 
         // Take I2C Bus Mutex before any operation
-        if(xSemaphoreTake(i2c_mutex, pdMS_TO_TICKS(200)) == pdTRUE){
+        if(xSemaphoreTake(i2c_mutex, pdMS_TO_TICKS(3000)) == pdTRUE){
 
             bme280_read_values(&values);
 
