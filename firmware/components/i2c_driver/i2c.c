@@ -4,12 +4,16 @@
 #include "freertos/task.h"
 #include "esp_log.h"
 #include "esp_rom_sys.h"   // needed for ets_delay_us()
+#include "semaphore.h"
+
 
 #define I2C_SDA     21
 #define I2C_SCL     22
 #define I2C_FREQ_HZ 100000
 
 static const char *TAG_I2C ="I2C";
+
+SemaphoreHandle_t i2c_mutex = NULL;
 
 i2c_master_bus_handle_t bus;
 
@@ -54,6 +58,10 @@ void i2c_init(void)
     else{
         ESP_LOGI(TAG_I2C, "Bus Initialization Unsuccessful");    
     }
+
+    i2c_mutex = xSemaphoreCreateMutex();
+    configASSERT(i2c_mutex != NULL);
+    ESP_LOGI(TAG_I2C, "I2C Mutex Created");
 
 }
 
