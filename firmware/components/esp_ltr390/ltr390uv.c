@@ -974,7 +974,7 @@ esp_err_t ltr390uv_enable(ltr390uv_handle_t handle) {
     ESP_ARG_CHECK( handle );
 
     /* attempt i2c write transaction */
-    ESP_RETURN_ON_ERROR( ltr390uv_set_control_register(handle, reg), TAG, "read control register for enable failed" );
+    ESP_RETURN_ON_ERROR( ltr390uv_get_control_register(handle, &reg), TAG, "read control register for enable failed" );
 
     /* enable sensor */
     reg.bits.sensor_enabled = true;

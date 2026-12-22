@@ -8,5 +8,6 @@ void i2c_init(void);
 
 i2c_master_bus_handle_t i2c_manager_get_bus(void);
 
+extern SemaphoreHandle_t i2c_mutex;
 
 #endif 
