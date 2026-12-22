@@ -20,10 +20,12 @@ void task_ltr390(void *pvParameters){
 
             xQueueOverwrite(ltr390_queue, &values);
 
-            ESP_LOGI(TAG_LTR390, "ALS: %.2f  UVI: %.2f | HWM: %d",
-                     values.ambient_light,
-                     values.ultraviolet_index,
-                     uxTaskGetStackHighWaterMark(NULL));
+            if(values.valid){
+                ESP_LOGI(TAG_LTR390, "ALS: %.2f  UVI: %.2f | HWM: %d",
+                         values.ambient_light,
+                         values.ultraviolet_index,
+                         uxTaskGetStackHighWaterMark(NULL));
+            }
 
             vTaskDelay(pdMS_TO_TICKS(1000));
 

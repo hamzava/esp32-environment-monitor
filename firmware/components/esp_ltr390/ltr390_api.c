@@ -52,10 +52,12 @@ void ltr390_cfg_and_init(void){
         
         if (ret == ESP_OK)
         {   
-            ltr390uv_init(bus, &ltr390_dev_cfg, &ltr390_dev_handle);
-            ESP_LOGI(TAG_LTR390, "LTR390 Initialization Successful!");
-            vTaskDelay(pdMS_TO_TICKS(1000));
-            break;
+            if(ltr390uv_init(bus, &ltr390_dev_cfg, &ltr390_dev_handle) == ESP_OK){
+                ESP_LOGI(TAG_LTR390, "LTR390 Initialization Successful!");
+                vTaskDelay(pdMS_TO_TICKS(100));
+                break;
+            }
+            ESP_LOGE(TAG_LTR390, "LTR390 Initialization Failed!");
         }
         else{
             ESP_LOGI(TAG_LTR390, "LTR390 Initialization Failed!");
@@ -69,8 +71,6 @@ void ltr390_cfg_and_init(void){
     }
     else{
      
-        ltr390uv_enable(ltr390_dev_handle);
-
         ESP_LOGI(TAG_LTR390, "LTR390 Enabled Successfully!");
 
     }
@@ -78,64 +78,104 @@ void ltr390_cfg_and_init(void){
 
 }
 
-void ltr390_data(ltr390_values_t *out){
+bool ltr390_data(ltr390_values_t *out){
+
+    esp_err_t ret = ESP_ERR_TIMEOUT;   // stays like this if we never get the mutex
+
+    // Sensor was not found at boot, try again
+    if(ltr390_dev_handle == NULL){
+
+        if(xSemaphoreTake(i2c_mutex, pdMS_TO_TICKS(1000)) == pdTRUE)
+        {
+            ltr390_cfg_and_init();
+            xSemaphoreGive(i2c_mutex);
+        }
+
+        if(ltr390_dev_handle == NULL){
+            out->valid = false;
+            return false;
+        }
+    }
 
     if(flag == 0){
         
         // --- SET ALS MODE ---
-        if(xSemaphoreTake(i2c_mutex, pdMS_TO_TICKS(100)) == pdTRUE)
+        if(xSemaphoreTake(i2c_mutex, pdMS_TO_TICKS(1000)) == pdTRUE)
         {
-            ltr390uv_set_mode(ltr390_dev_handle, 0);
+            ret = ltr390uv_set_mode(ltr390_dev_handle, 0);
+
+            // After a power dip the sensor is in standby, so turn it on again
+            if(ret == ESP_OK){
+                ret = ltr390uv_enable(ltr390_dev_handle);
+            }
+
+            xSemaphoreGive(i2c_mutex);
+        }
+
+        if(ret == ESP_OK){
 
             ESP_LOGI(TAG_LTR390, "Mode Set to ALS");
 
-            xSemaphoreGive(i2c_mutex);
+            vTaskDelay(pdMS_TO_TICKS(500));  // outside mutex
+
+            // --- READ ALS ---
+            ret = ESP_ERR_TIMEOUT;
+
+            if(xSemaphoreTake(i2c_mutex, pdMS_TO_TICKS(1000)) == pdTRUE)
+            {
+                ESP_LOGI(TAG_LTR390, "Reading ALS");
+                ret = ltr390uv_get_ambient_light(ltr390_dev_handle, &lux);
+                xSemaphoreGive(i2c_mutex);
+            }
         }
-
-        vTaskDelay(pdMS_TO_TICKS(2000));  // outside mutex
-
-        // --- READ ALS ---
-        if(xSemaphoreTake(i2c_mutex, pdMS_TO_TICKS(100)) == pdTRUE)
-        {
-            ESP_LOGI(TAG_LTR390, "Reading ALS");
-            
-            ltr390uv_get_ambient_light(ltr390_dev_handle, &lux);
-            xSemaphoreGive(i2c_mutex);
-        }
-
-        flag = 1;
 
     }
     else{
 
         // --- SET UV MODE ---
-        if(xSemaphoreTake(i2c_mutex, pdMS_TO_TICKS(100)) == pdTRUE)
+        if(xSemaphoreTake(i2c_mutex, pdMS_TO_TICKS(1000)) == pdTRUE)
         {
-         
+            ret = ltr390uv_set_mode(ltr390_dev_handle, 1);
+
+            // After a power dip the sensor is in standby, so turn it on again
+            if(ret == ESP_OK){
+                ret = ltr390uv_enable(ltr390_dev_handle);
+            }
+
+            xSemaphoreGive(i2c_mutex);
+        }
+
+        if(ret == ESP_OK){
+
             ESP_LOGI(TAG_LTR390, "Mode Set to UV");
 
-            ltr390uv_set_mode(ltr390_dev_handle, 1);
-            xSemaphoreGive(i2c_mutex);
+            vTaskDelay(pdMS_TO_TICKS(500));  // outside mutex
+
+            // --- READ UV ---
+            ret = ESP_ERR_TIMEOUT;
+
+            if(xSemaphoreTake(i2c_mutex, pdMS_TO_TICKS(1000)) == pdTRUE)
+            {
+                ESP_LOGI(TAG_LTR390, "Reading UV");
+                ret = ltr390uv_get_ultraviolet_index(ltr390_dev_handle, &uvi_temp);
+                xSemaphoreGive(i2c_mutex);
+            }
         }
 
-        vTaskDelay(pdMS_TO_TICKS(2000));  // outside mutex
+    }
 
-        // --- READ UV ---
-        if(xSemaphoreTake(i2c_mutex, pdMS_TO_TICKS(100)) == pdTRUE)
-        {
-            ESP_LOGI(TAG_LTR390, "Reading UV");
-            ltr390uv_get_ultraviolet_index(ltr390_dev_handle, &uvi_temp);
-            xSemaphoreGive(i2c_mutex);
-        }
-
-        flag = 0;
-
-
-    }   
-        
-
-   
     out->ambient_light = lux;
-    
     out->ultraviolet_index = uvi_temp;
+    out->valid = (ret == ESP_OK);
+
+    if(ret != ESP_OK){
+        ESP_LOGE(TAG_LTR390, "LTR390 read failed: %s", esp_err_to_name(ret));
+        return false;   // flag not changed, so same mode is tried again
+    }
+
+    // Switch between ALS and UV
+    flag = !flag;
+
+    return true;
+
 }

@@ -15,9 +15,14 @@
 #define I2C_FREQ_HZ 100000
 #define BME280_ADDR 0x76
 
+// Thermometer reading minus LCD reading. Set after calibration
+#define BME280_TEMP_OFFSET  0.0f
+
 static const char *TAG_I2C = "i2c_bus";
 
 static i2c_master_dev_handle_t dev;
+
+static bool bme_ready = false;
 
 struct bme280_dev bme;
 struct bme280_data data;
@@ -32,6 +37,9 @@ static void delay_us(uint32_t period, void *intf_ptr)
 }
 
 void bme280_i2c_init(void){
+
+    // Already added to the bus
+    if(dev != NULL) return;
 
 i2c_master_bus_handle_t bus = i2c_manager_get_bus();
 
@@ -51,8 +59,12 @@ i2c_master_bus_handle_t bus = i2c_manager_get_bus();
         
         if (ret == ESP_OK)
         {   
-            i2c_master_bus_add_device(bus, &bme280_cfg, &dev);
-            ESP_LOGI(TAG_I2C, "BME280 added successfully.");
+            if(i2c_master_bus_add_device(bus, &bme280_cfg, &dev) == ESP_OK){
+                ESP_LOGI(TAG_I2C, "BME280 added successfully.");
+            }
+            else{
+                ESP_LOGE(TAG_I2C, "BME280 could not be added to the bus");
+            }
             break;
         }
         else{
@@ -74,7 +86,7 @@ static int8_t bme280_i2c_read(uint8_t reg, uint8_t *buf, uint32_t len, void *int
         return BME280_E_COMM_FAIL;
     }
     else{
-        ESP_LOGE(TAG_I2C, "I2C read complete");
+        ESP_LOGD(TAG_I2C, "I2C read complete");
         return BME280_OK;
     }
 
@@ -97,12 +109,12 @@ static int8_t bme280_i2c_write(uint8_t reg, const uint8_t *buf, uint32_t len, vo
         return BME280_E_COMM_FAIL;
     }
     else{
-        ESP_LOGE(TAG_I2C, "I2C write complete");
+        ESP_LOGD(TAG_I2C, "I2C write complete");
         return BME280_OK;
     }
 }
 
-void bme280_i2c_config_and_init(void){
+bool bme280_i2c_config_and_init(void){
 
     //Initialize Bosch driver struct
     bme.read = bme280_i2c_read;
@@ -113,41 +125,61 @@ void bme280_i2c_config_and_init(void){
     
     ESP_LOGI(TAG_I2C, "Bosch Driver Struct Initialized");
 
-    if (bme280_init(&bme) != BME280_OK)
+    int8_t ret = bme280_init(&bme);
+
+    if (ret != BME280_OK)
     {
-        ESP_LOGE(TAG_BME280, "BME280 init failed");
+        // -2 = I2C problem, -4 = wrong chip (maybe BMP280)
+        ESP_LOGE(TAG_BME280, "BME280 init failed: %d", ret);
+        return false;
     }
-    else{
-        ESP_LOGE(TAG_BME280, "BME280 Sensor Initialized");
-    }
+
+    ESP_LOGI(TAG_BME280, "BME280 Sensor Initialized");
+    return true;
 
 }
 
-void bme280_settings(uint8_t mode){
+bool bme280_settings(uint8_t mode){
 
     struct bme280_settings settings = {
     .osr_h = BME280_OVERSAMPLING_1X,
     .osr_p = BME280_OVERSAMPLING_16X,
     .osr_t = BME280_OVERSAMPLING_2X,
     .filter = BME280_FILTER_COEFF_OFF,
-    .standby_time = BME280_STANDBY_TIME_0_5_MS
+    .standby_time = BME280_STANDBY_TIME_1000_MS   // was 0.5ms, less self heating
     };
 
     uint8_t sel = BME280_SEL_ALL_SETTINGS;
 
-
-    bme280_set_sensor_settings(sel, &settings, &bme);
-    
-    bme280_set_sensor_mode(mode, &bme);
-    
-    if( bme280_set_sensor_settings(sel, &settings, &bme)<0 || bme280_set_sensor_mode(mode, &bme)<0 ){
-        ESP_LOGI(TAG_I2C, "Sensor Setting Failed");
-    }
-    else{
-        ESP_LOGI(TAG_I2C, "Sensor Settings Set");
+    if( bme280_set_sensor_settings(sel, &settings, &bme) != BME280_OK || bme280_set_sensor_mode(mode, &bme) != BME280_OK ){
+        ESP_LOGE(TAG_BME280, "Sensor Setting Failed");
+        return false;
     }
 
     ESP_LOGI(TAG_BME280, "BME280 configured and running.");
+    return true;
+
+}
+
+// Does the full BME280 start up. Also used to restart the sensor after errors
+bool bme280_start(uint8_t mode){
+
+    bme_ready = false;
+
+    bme280_i2c_init();
+
+    if(dev == NULL){
+        ESP_LOGE(TAG_BME280, "BME280 not found on the bus");
+        return false;
+    }
+
+    if(bme280_i2c_config_and_init() && bme280_settings(mode)){
+
+        vTaskDelay(pdMS_TO_TICKS(100));   // wait for first measurement
+        bme_ready = true;
+    }
+
+    return bme_ready;
 
 }
 
@@ -164,14 +196,32 @@ void read_bme(void)
     ESP_LOGI(TAG_BME280, "Pressure:    %.2f hPa", data.pressure / 100.0);
 }
 
-void bme280_read_values(bme280_values_t *out){
+bool bme280_read_values(bme280_values_t *out){
 
-    bme280_get_sensor_data(BME280_ALL, &data, &bme);
-    
-    vTaskDelay(pdMS_TO_TICKS(10));
+    uint8_t mode = 0;
 
-    out->temperature_c = data.temperature;
+    out->valid = false;
+
+    if(bme_ready == false){
+        return false;
+    }
+
+    // If the sensor lost power it goes back to sleep and gives a constant value
+    if(bme280_get_sensor_mode(&mode, &bme) != BME280_OK || mode != BME280_POWERMODE_NORMAL){
+        ESP_LOGE(TAG_BME280, "Sensor not running");
+        return false;
+    }
+
+    if(bme280_get_sensor_data(BME280_ALL, &data, &bme) != BME280_OK){
+        ESP_LOGE(TAG_BME280, "Sensor read failed!");
+        return false;
+    }
+
+    out->temperature_c = data.temperature + BME280_TEMP_OFFSET;
     out->humidity_pct  = data.humidity;
     out->pressure_hpa  = data.pressure / 100.0f;
+    out->valid = true;
+
+    return true;
 
 }

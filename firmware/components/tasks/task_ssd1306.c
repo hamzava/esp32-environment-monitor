@@ -42,7 +42,12 @@ void task_ssd1306(void *pdParameters){
 
             if(have_bme){
         
-                    display_weather_data(bme_values.temperature_c, bme_values.humidity_pct, bme_values.pressure_hpa);      
+                    if(bme_values.valid){
+                        display_weather_data(bme_values.temperature_c, bme_values.humidity_pct, bme_values.pressure_hpa);
+                    }
+                    else{
+                        display_sensor_error("  BME280 Error");
+                    }
             
                 }
 
@@ -62,7 +67,12 @@ void task_ssd1306(void *pdParameters){
 
                 if(have_ltr390){
                 
-                    display_ltr390_data(ltr390_values.ambient_light, ltr390_values.ultraviolet_index);
+                    if(ltr390_values.valid){
+                        display_ltr390_data(ltr390_values.ambient_light, ltr390_values.ultraviolet_index);
+                    }
+                    else{
+                        display_sensor_error("  LTR390 Error");
+                    }
                 
                 }
             

@@ -16,6 +16,8 @@ void display_weather_data(float temp, float hum, float pres);
 
 void display_ltr390_data(float ambient_light, float als);
 
+void display_sensor_error(const char *text);
+
 void draw_rectangle(void);
 
 

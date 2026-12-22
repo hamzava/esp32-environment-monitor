@@ -30,11 +30,9 @@ void app_main(void)
 
     ESP_LOGI(TAG_APP, "Starting Application");
 
-    bme280_i2c_init();
-
-    bme280_i2c_config_and_init();
-
-    bme280_settings(BME280_POWERMODE_NORMAL);
+    if(bme280_start(BME280_POWERMODE_NORMAL) == false){
+        ESP_LOGE(TAG_APP, "BME280 not started, task will retry");
+    }
 
     ltr390_cfg_and_init();
 
@@ -45,9 +43,9 @@ void app_main(void)
     test_display();
 
 
-    xTaskCreatePinnedToCore(task_bme280, "bme280", 3072, NULL, 3, NULL, 1);
-    xTaskCreatePinnedToCore(task_ltr390, "ltr390", 3072, NULL, 3, NULL, 1);
-    xTaskCreatePinnedToCore(task_ssd1306, "ssd1306", 3072, NULL, 2, NULL, 0);
+    xTaskCreatePinnedToCore(task_bme280, "bme280", 4096, NULL, 3, NULL, 1);
+    xTaskCreatePinnedToCore(task_ltr390, "ltr390", 4096, NULL, 3, NULL, 1);
+    xTaskCreatePinnedToCore(task_ssd1306, "ssd1306", 4096, NULL, 2, NULL, 0);
     
     ESP_LOGI(TAG_APP, "BME280 and LTR390 task created — watching serial output");
 

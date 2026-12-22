@@ -12,6 +12,7 @@ static const char *TAG_BME280TASK = "BME280_TASK";
 void task_bme280(void *pvParameters){
 
     bme280_values_t values;
+    uint8_t fail_count = 0;
 
     ESP_LOGI(TAG_BME280TASK, "Task started, stack HWM: %d bytes", uxTaskGetStackHighWaterMark(NULL));
 
@@ -19,9 +20,18 @@ void task_bme280(void *pvParameters){
     {
 
         // Take I2C Bus Mutex before any operation
-        if(xSemaphoreTake(i2c_mutex, pdMS_TO_TICKS(3000)) == pdTRUE){
+        if(xSemaphoreTake(i2c_mutex, pdMS_TO_TICKS(1000)) == pdTRUE){
 
-            bme280_read_values(&values);
+            if(bme280_read_values(&values)){
+                fail_count = 0;
+            }
+            else if(++fail_count >= 3){
+
+                // 3 bad reads in a row, restart the sensor
+                ESP_LOGW(TAG_BME280TASK, "Restarting BME280");
+                bme280_start(BME280_POWERMODE_NORMAL);
+                fail_count = 0;
+            }
 
             // Release the mutex after I2C is done
 
@@ -32,11 +42,13 @@ void task_bme280(void *pvParameters){
 
             xQueueOverwrite(bme280_queue, &values);
 
-            ESP_LOGI(TAG_BME280TASK, "Temp: %.1fC  Hum: %.1f%%  Pres: %.1fhPa | HWM: %d",
-                     values.temperature_c,
-                     values.humidity_pct,
-                     values.pressure_hpa,
-                     uxTaskGetStackHighWaterMark(NULL));
+            if(values.valid){
+                ESP_LOGI(TAG_BME280TASK, "Temp: %.1fC  Hum: %.1f%%  Pres: %.1fhPa | HWM: %d",
+                         values.temperature_c,
+                         values.humidity_pct,
+                         values.pressure_hpa,
+                         uxTaskGetStackHighWaterMark(NULL));
+            }
         }
         else{
 
@@ -44,7 +56,7 @@ void task_bme280(void *pvParameters){
 
             }
 
-            vTaskDelay(pdMS_TO_TICKS(2000));
+            vTaskDelay(pdMS_TO_TICKS(1000));
     }
 
     vTaskDelete(NULL); // Never Reaches this Point

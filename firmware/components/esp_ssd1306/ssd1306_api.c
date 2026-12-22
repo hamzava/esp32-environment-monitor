@@ -47,7 +47,6 @@ void ssd1306_cfg_and_init(void){
     {   
         ssd1306_init(bus, &ssd1306_dev_cfg, &ssd1306_dev_handle);
         ESP_LOGI(TAG_SSD1306, "OLED Initialization Successful!");
-        vTaskDelay(pdMS_TO_TICKS(1000));
         break;
     }
     else{
@@ -139,9 +138,7 @@ void display_weather_data(float temp, float hum, float pres) {
     ssd1306_display_text(ssd1306_dev_handle, 5, line6, false);
 
     draw_rectangle();
-    
-    vTaskDelay(pdMS_TO_TICKS(500));
-    
+
 }
 
 void display_ltr390_data(float ambient_light, float ultraviolet_index){
@@ -164,7 +161,15 @@ void display_ltr390_data(float ambient_light, float ultraviolet_index){
 
     draw_rectangle();
 
-    vTaskDelay(pdMS_TO_TICKS(500)); 
+}
+
+void display_sensor_error(const char *text){
+
+    ssd1306_clear_display(ssd1306_dev_handle, false);
+
+    ssd1306_display_text(ssd1306_dev_handle, 3, text, false);
+
+    draw_rectangle();
 
 }
 
