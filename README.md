@@ -1,9 +1,4 @@
-<picture>
-  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="assets/header-mobile-dark.svg">
-  <source media="(max-width: 600px)" srcset="assets/header-mobile.svg">
-  <source media="(prefers-color-scheme: dark)" srcset="assets/header-dark.svg">
-  <img src="assets/header.svg" width="100%" alt="ESP32 Environment Monitor. Measures air, light and UV on my own 4-layer board, running FreeRTOS.">
-</picture>
+<picture><source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="assets/header-mobile-dark.svg"><source media="(max-width: 600px)" srcset="assets/header-mobile.svg"><source media="(prefers-color-scheme: dark)" srcset="assets/header-dark.svg"><img src="assets/header.svg" width="100%" alt="ESP32 Environment Monitor. Measures air, light and UV on my own 4-layer board, running FreeRTOS."></picture>
 
 ## The finished board
 
@@ -11,12 +6,7 @@
 
 ▶ [Watch it running](Hardware/Project_Media/Video.mp4)
 
-<picture>
-  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="assets/stats-mobile-dark.svg">
-  <source media="(max-width: 600px)" srcset="assets/stats-mobile.svg">
-  <source media="(prefers-color-scheme: dark)" srcset="assets/stats-dark.svg">
-  <img src="assets/stats.svg" width="100%" alt="PCB layers: 4. FreeRTOS tasks on two cores: 3. Readings from two sensors: 5. Failed reads before a sensor restarts: 3.">
-</picture>
+<picture><source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="assets/stats-mobile-dark.svg"><source media="(max-width: 600px)" srcset="assets/stats-mobile.svg"><source media="(prefers-color-scheme: dark)" srcset="assets/stats-dark.svg"><img src="assets/stats.svg" width="100%" alt="PCB layers: 4. FreeRTOS tasks on two cores: 3. Readings from two sensors: 5. Failed reads before a sensor restarts: 3."></picture>
 
 ## Design decisions
 
