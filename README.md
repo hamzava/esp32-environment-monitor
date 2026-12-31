@@ -1,51 +1,52 @@
-# 🌱 ESP32 Environment Monitoring System
-### ESP32 + ESP-IDF + FreeRTOS + I2C sensors on a custom 4-layer PCB
+<picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="assets/header-mobile-dark.svg">
+  <source media="(max-width: 600px)" srcset="assets/header-mobile.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/header-dark.svg">
+  <img src="assets/header.svg" width="100%" alt="ESP32 Environment Monitor. Measures air, light and UV on my own 4-layer board, running FreeRTOS.">
+</picture>
 
-An environment monitor that measures temperature, humidity, pressure, ambient light and UV index, and shows them live on an OLED display. It covers the full path from schematic and 4-layer PCB to a multi-task FreeRTOS firmware.
+## The finished board
 
-![Prototype](Hardware/Project_Media/Prototype.jpg)
+<img src="assets/esp-photo.jpg" width="520" alt="The finished board with ESP32 module, OLED display and two sensor boards">
 
-## ◆ Hardware
+▶ [Watch it running](Hardware/Project_Media/Video.mp4)
 
-| Part | Role |
-|---|---|
-| ESP32-DevKitC-32D | Main controller |
-| BME280 | Temperature, humidity and pressure (I2C, 0x76) |
-| LTR390 | Ambient light and UV index (I2C, 0x53) |
-| 0.96" SSD1306 OLED | Live display (I2C) |
-| AMS1117-3.3 | 3.3 V regulation |
+<picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="assets/stats-mobile-dark.svg">
+  <source media="(max-width: 600px)" srcset="assets/stats-mobile.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/stats-dark.svg">
+  <img src="assets/stats.svg" width="100%" alt="PCB layers: 4. FreeRTOS tasks on two cores: 3. Readings from two sensors: 5. Failed reads before a sensor restarts: 3.">
+</picture>
 
-The PCB is a 4-layer KiCad design. All three I2C devices share one 100 kHz bus.
+## Design decisions
 
-## ◆ Firmware architecture
-
-Written in C with ESP-IDF 5.5. Each sensor and the display has its own FreeRTOS task:
+- **One task per job.** Each sensor and the display has its own task, so a slow sensor doesn't hold up the others.
+- **Always the latest value.** Each sensor writes to a queue that holds one reading. A new reading replaces the old one, so the display is never behind.
+- **One lock for the shared bus.** All three devices use the same I2C bus, protected by a mutex. The LTR390 task releases it during its 500 ms measurement, so others can use the bus.
 
 | Task | Core | Priority | Job |
 |---|---|---|---|
-| `bme280` | 1 | 3 | Reads the BME280 and publishes the latest values |
-| `ltr390` | 1 | 3 | Alternates between ambient light and UV mode |
+| `bme280` | 1 | 3 | Reads temperature, humidity and pressure |
+| `ltr390` | 1 | 3 | Switches between ambient light and UV |
 | `ssd1306` | 0 | 2 | Alternates the display between the two sensors |
 
-- **Queues:** each sensor task writes to a one-item queue with `xQueueOverwrite`, so the display always gets the newest reading.
-- **Mutex:** one mutex protects the shared I2C bus. It is released during the LTR390's 500 ms measurement wait so other tasks can use the bus.
-- **Separation:** application tasks, sensor wrappers and the I2C driver are separate ESP-IDF components.
+## When a sensor fails
 
-### Fault handling
-- The BME280 is restarted after three failed reads in a row, including when it has lost power and returned to sleep mode.
-- The LTR390 is initialised again if it was missing at boot, and re-enabled if a power dip put it in standby.
-- Every reading carries a `valid` flag. If a sensor fails, the display shows an error and not an old value.
+- The BME280 restarts after three failed reads in a row, even if it lost power.
+- The LTR390 is set up again if it was missing at start-up or dropped into standby.
+- Every reading is marked valid or invalid. If a sensor fails, the display shows an error and never an old value.
 
-## ◆ Status
+## Status
 
-✅ 4-layer PCB, built and working  
-✅ Super-loop firmware (tag [`v1.0-superloop`](https://github.com/hamzava/esp32-environment-monitor/tree/v1.0-superloop))  
-✅ Migration to FreeRTOS tasks, queues and mutex  
-✅ OLED display  
-✅ Sensor fault detection and recovery  
-🟡 Planned: WiFi and MQTT publishing
+- [x] 4-layer PCB built and working
+- [x] First version as a simple loop (tag [`v1.0-superloop`](https://github.com/hamzava/esp32-environment-monitor/tree/v1.0-superloop))
+- [x] FreeRTOS tasks, queues and mutex
+- [x] Fault detection and recovery
+- [ ] WiFi and MQTT publishing
 
-## ◆ Build
+## Build it
+
+You need ESP-IDF 5.5.
 
 ```
 cd firmware
@@ -53,17 +54,18 @@ idf.py build
 idf.py flash monitor
 ```
 
-## ◆ Repository structure
+## Main parts
 
-```
-Docs/        Datasheets
-Hardware/    KiCad schematic and PCB, Gerbers, photo and video
-firmware/
-  main/                    Start-up and task creation
-  components/tasks/        FreeRTOS tasks
-  components/app_queues/   Queues between tasks
-  components/i2c_driver/   Shared I2C bus and mutex
-  components/bme_280/      BME280 driver and wrapper
-  components/esp_ltr390/   LTR390 driver and wrapper
-  components/esp_ssd1306/  OLED driver and wrapper
-```
+| Part | Job |
+|---|---|
+| ESP32-DevKitC-32D | Main controller |
+| BME280 | Temperature, humidity and pressure |
+| LTR390 | Ambient light and UV index |
+| SSD1306, 0.96 inch | OLED display |
+| AMS1117-3.3 | 3.3 V supply |
+
+## Files
+
+- [firmware](firmware): ESP-IDF project, with tasks, queues and drivers as separate components
+- [Hardware](Hardware): KiCad project, Gerbers, photo and video
+- [Docs](Docs): datasheets
